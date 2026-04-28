@@ -19,46 +19,47 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-    chat = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
-        tools=[
-            {
-                "type": "function",
-                "function": {
-                    "name": "Read",
-                    "description": "Read and return the contents of a file",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to read"
-                            }
-                        },
-                        "required": ["file_path"]
+    while True:
+        chat = client.chat.completions.create(
+            model="anthropic/claude-haiku-4.5",
+            messages=[{"role": "user", "content": args.p}],
+            tools=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Read",
+                        "description": "Read and return the contents of a file",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "file_path": {
+                                    "type": "string",
+                                    "description": "The path to the file to read"
+                                }
+                            },
+                            "required": ["file_path"]
+                        }
                     }
                 }
-            }
-        ]
-    )
-    
-    if chat.choices[0].message.tool_calls:
-        for tc in chat.choices[0].message.tool_calls:
-            if tc.type == "function":
-                function_name = tc.function.name
-                if function_name == "Read":
-                    if tc.function.arguments:
-                        arguments = json.loads(tc.function.arguments)
-                        file_path = arguments.get("file_path")
-                        if file_path:
-                            with open(file_path, "r") as f:
-                                print(f.read(), end="")
-                            break
-    else:
-        if not chat.choices or len(chat.choices) == 0:
-            raise RuntimeError("no choices in response")
-        print(chat.choices[0].message.content)
+            ]
+        )
+        
+        if chat.choices[0].message.tool_calls:
+            for tc in chat.choices[0].message.tool_calls:
+                if tc.type == "function":
+                    function_name = tc.function.name
+                    if function_name == "Read":
+                        if tc.function.arguments:
+                            arguments = json.loads(tc.function.arguments)
+                            file_path = arguments.get("file_path")
+                            if file_path:
+                                with open(file_path, "r") as f:
+                                    print(f.read(), end="")
+                                break
+        else:
+            if not chat.choices or len(chat.choices) == 0:
+                raise RuntimeError("no choices in response")
+            print(chat.choices[0].message.content)
 
     # TODO: Uncomment the following line to pass the first stage
     # print(chat.choices[0].message.content)
