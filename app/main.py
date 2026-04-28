@@ -41,6 +41,28 @@ def main():
             }
         ]
     )
+    
+    for tc in chat.choices[0].message.tool_calls:
+        if tc.type == "function":
+            function_name = tc.function_call.name
+            if function_name == "Read":
+                if tc.function_call.arguments:
+                    arguments = tc.function_call.arguments
+                    file_path = arguments.get("file_path")
+                    if file_path:
+                        try:
+                            with open(file_path, "r") as f:
+                                content = f.read()
+                        except Exception as e:
+                            content = f"Error reading file: {str(e)}"
+                        client.chat.completions.create(
+                            model="anthropic/claude-haiku-4.5",
+                            messages=[
+                                {"role": "user", "content": args.p},
+                                {"role": "assistant", "content": chat.choices[0].message.content},
+                                {"role": "tool", "name": function_name, "content": content}
+                            ]
+                        )        
 
     if not chat.choices or len(chat.choices) == 0:
         raise RuntimeError("no choices in response")
