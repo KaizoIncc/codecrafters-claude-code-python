@@ -52,18 +52,35 @@ def main():
                         "name": "Write",
                         "description": "Write content to a file",
                         "parameters": {
-                        "type": "object",
-                        "required": ["file_path", "content"],
-                        "properties": {
-                            "file_path": {
-                            "type": "string",
-                            "description": "The path of the file to write to"
-                            },
-                            "content": {
-                            "type": "string",
-                            "description": "The content to write to the file"
+                            "type": "object",
+                            "required": ["file_path", "content"],
+                            "properties": {
+                                "file_path": {
+                                    "type": "string",
+                                    "description": "The path of the file to write to"
+                                },
+                                "content": {
+                                    "type": "string",
+                                    "description": "The content to write to the file"
+                                }
                             }
                         }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Bash",
+                        "description": "Execute a shell command",
+                        "parameters": {
+                            "type": "object",
+                            "required": ["command"],
+                            "properties": {
+                                "command": {
+                                    "type": "string",
+                                    "description": "The command to execute"
+                                }
+                            }
                         }
                     }
                 }
@@ -132,6 +149,28 @@ def main():
                                         "role": "tool",
                                         "tool_call_id": tool_call.id,
                                         "content": f"Error writing to file: {e}"
+                                    })
+                    elif function_name == "Bash":
+                        if tool_call.function.arguments:
+                            arguments = json.loads(tool_call.function.arguments)
+                            command = arguments.get("command")
+                            if command:
+                                try:
+                                    # Execute the bash command
+                                    result = os.popen(command).read()
+                                    
+                                    # Append command output to messages
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": result
+                                    })
+                                except Exception as e:
+                                    # If there's an error, return it as content
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": f"Error executing command: {e}"
                                     })
             # Continue the loop to let the model process the tool results
             continue
