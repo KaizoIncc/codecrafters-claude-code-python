@@ -43,33 +43,21 @@ def main():
         ]
     )
     
-    for tc in chat.choices[0].message.tool_calls:
-        if tc.type == "function":
-            function_name = tc.function.name
-            if function_name == "Read":
-                if tc.function.arguments:
-                    arguments = json.loads(tc.function.arguments)
-                    file_path = arguments.get("file_path")
-                    if file_path:
-                        try:
+    if chat.choices[0].message.tool_calls:
+        for tc in chat.choices[0].message.tool_calls:
+            if tc.type == "function":
+                function_name = tc.function.name
+                if function_name == "Read":
+                    if tc.function.arguments:
+                        arguments = json.loads(tc.function.arguments)
+                        file_path = arguments.get("file_path")
+                        if file_path:
                             with open(file_path, "r") as f:
-                                content = f.read()
-                        except Exception as e:
-                            content = f"Error reading file: {str(e)}"
-                        client.chat.completions.create(
-                            model="anthropic/claude-haiku-4.5",
-                            messages=[
-                                {"role": "user", "content": args.p},
-                                {"role": "assistant", "content": chat.choices[0].message.content},
-                                {"role": "tool", "name": function_name, "content": content}
-                            ]
-                        )
-
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
-
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!", file=sys.stderr)
+                                print(f.read(), end="")
+                            break
+    else:
+        if not chat.choices or len(chat.choices) == 0:
+            raise RuntimeError("no choices in response")
 
     # TODO: Uncomment the following line to pass the first stage
     print(chat.choices[0].message.content)
