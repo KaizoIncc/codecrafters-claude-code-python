@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+import json
 
 from openai import OpenAI
 
@@ -44,10 +45,10 @@ def main():
     
     for tc in chat.choices[0].message.tool_calls:
         if tc.type == "function":
-            function_name = tc.function_call.name
+            function_name = tc.function.name
             if function_name == "Read":
-                if tc.function_call.arguments:
-                    arguments = tc.function_call.arguments
+                if tc.function.arguments:
+                    arguments = json.loads(tc.function.arguments)
                     file_path = arguments.get("file_path")
                     if file_path:
                         try:
@@ -62,7 +63,7 @@ def main():
                                 {"role": "assistant", "content": chat.choices[0].message.content},
                                 {"role": "tool", "name": function_name, "content": content}
                             ]
-                        )        
+                        )
 
     if not chat.choices or len(chat.choices) == 0:
         raise RuntimeError("no choices in response")
