@@ -11,7 +11,7 @@ BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("-p", required=True)
+    p.add_argument("-p", "--prompt", required=True)
     args = p.parse_args()
 
     if not API_KEY:
@@ -19,10 +19,15 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
+    # Initialize conversation history
+    messages = [{"role": "user", "content": args.prompt}]
+
+    # Agent loop
     while True:
+        # Send request to API with current messages
         chat = client.chat.completions.create(
             model="anthropic/claude-haiku-4.5",
-            messages=[{"role": "user", "content": args.p}],
+            messages=messages,
             tools=[
                 {
                     "type": "function",
@@ -44,25 +49,52 @@ def main():
             ]
         )
         
-        if chat.choices[0].message.tool_calls:
-            for tc in chat.choices[0].message.tool_calls:
-                if tc.type == "function":
-                    function_name = tc.function.name
+        # Extract the assistant's message
+        assistant_message = chat.choices[0].message
+        
+        # Append assistant message to conversation history
+        messages.append({
+            "role": "assistant",
+            "content": assistant_message.content,
+            "tool_calls": assistant_message.tool_calls
+        })
+        
+        # Check if there are tool calls
+        if assistant_message.tool_calls:
+            # Execute each tool call
+            for tool_call in assistant_message.tool_calls:
+                if tool_call.type == "function":
+                    function_name = tool_call.function.name
                     if function_name == "Read":
-                        if tc.function.arguments:
-                            arguments = json.loads(tc.function.arguments)
+                        if tool_call.function.arguments:
+                            arguments = json.loads(tool_call.function.arguments)
                             file_path = arguments.get("file_path")
                             if file_path:
-                                with open(file_path, "r") as f:
-                                    print(f.read(), end="")
-                                break
+                                try:
+                                    # Read the file
+                                    with open(file_path, "r") as f:
+                                        file_content = f.read()
+                                    
+                                    # Append tool result to messages
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": file_content
+                                    })
+                                except Exception as e:
+                                    # If there's an error, return it as content
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": f"Error reading file: {e}"
+                                    })
+            # Continue the loop to let the model process the tool results
+            continue
         else:
-            if not chat.choices or len(chat.choices) == 0:
-                raise RuntimeError("no choices in response")
-            print(chat.choices[0].message.content)
-
-    # TODO: Uncomment the following line to pass the first stage
-    # print(chat.choices[0].message.content)
+            # No tool calls - print the final response and exit
+            if assistant_message.content:
+                print(assistant_message.content)
+            break
 
 
 if __name__ == "__main__":
