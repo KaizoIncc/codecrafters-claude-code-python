@@ -45,6 +45,27 @@ def main():
                             "required": ["file_path"]
                         }
                     }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Write",
+                        "description": "Write content to a file",
+                        "parameters": {
+                        "type": "object",
+                        "required": ["file_path", "content"],
+                        "properties": {
+                            "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to"
+                            },
+                            "content": {
+                            "type": "string",
+                            "description": "The content to write to the file"
+                            }
+                        }
+                        }
+                    }
                 }
             ]
         )
@@ -87,6 +108,30 @@ def main():
                                         "role": "tool",
                                         "tool_call_id": tool_call.id,
                                         "content": f"Error reading file: {e}"
+                                    })
+                    elif function_name == "Write":
+                        if tool_call.function.arguments:
+                            arguments = json.loads(tool_call.function.arguments)
+                            file_path = arguments.get("file_path")
+                            content = arguments.get("content")
+                            if file_path and content is not None:
+                                try:
+                                    # Write to the file
+                                    with open(file_path, "w") as f:
+                                        f.write(content)
+                                    
+                                    # Append success message to messages
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": f"Successfully wrote to {file_path}"
+                                    })
+                                except Exception as e:
+                                    # If there's an error, return it as content
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": f"Error writing to file: {e}"
                                     })
             # Continue the loop to let the model process the tool results
             continue
